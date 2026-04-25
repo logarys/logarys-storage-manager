@@ -1,8 +1,11 @@
 import {
   connect,
+  DiscardPolicy,
   JetStreamClient,
   JetStreamManager,
   NatsConnection,
+  RetentionPolicy,
+  StorageType,
   StringCodec,
 } from "nats";
 
@@ -61,9 +64,9 @@ export class NatsTestHelper {
     await manager.streams.add({
       name: stream,
       subjects,
-      storage: "file",
-      retention: "limits",
-      discard: "old",
+      storage: StorageType.File,
+      retention: RetentionPolicy.Limits,
+      discard: DiscardPolicy.Old,
       max_age: 7 * 24 * 60 * 60 * 1_000_000_000,
     });
   }
