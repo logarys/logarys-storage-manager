@@ -1,0 +1,74 @@
+services:
+  nats:
+    image: nats:2.11-alpine
+    command: ["-js", "-m", "8222", "-sd", "/data"]
+    ports: ["4222:4222", "8222:8222"]
+    networks: ["logarys"]
+
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    ports: ["27017:27017"]
+    volumes: ["mongodb-data:/data/db"]
+    networks: ["logarys"]
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on: ["nats", "mongodb"]
+    ports: ["3000:3000"]
+    volumes:
+      - .:/app
+    command: ["npm", "run", "start:dev"]
+    environment:
+      APP_PORT: "${APP_PORT:-3000}"
+      NODE_ENV: "${NODE_ENV:-production}"
+      MONGODB_URI: "${MONGODB_URI:-mongodb://mongodb:27017}"
+      MONGODB_DATABASE: "${MONGODB_DATABASE:-logarys}"
+      NATS_URL: "${NATS_URL:-nats://nats:4222}"
+      NATS_STREAM: "${NATS_STREAM:-LOGS}"
+      NATS_CONSUMER: "${NATS_CONSUMER:-logarys-storage-manager}"
+      NATS_CLIENT_NAME: "${NATS_CLIENT_NAME:-logarys-storage-manager}"
+      INSTANCE_ID: "${INSTANCE_ID:-storage-manager-1}"
+      INGESTION_ENABLED: "${INGESTION_ENABLED:-true}"
+      INGESTION_WORKERS: "${INGESTION_WORKERS:-2}"
+      INGESTION_BATCH_SIZE: "${INGESTION_BATCH_SIZE:-500}"
+      INGESTION_FLUSH_INTERVAL_MS: "${INGESTION_FLUSH_INTERVAL_MS:-1000}"
+      INGESTION_MAX_ACK_PENDING: "${INGESTION_MAX_ACK_PENDING:-5000}"
+      INGESTION_ACK_WAIT_MS: "${INGESTION_ACK_WAIT_MS:-30000}"
+      INGESTION_MALFORMED_MESSAGE_STRATEGY: "${INGESTION_MALFORMED_MESSAGE_STRATEGY:-term}"
+    networks: ["logarys"]
+
+  prometheus:
+    image: prom/prometheus:v3.0.1
+    restart: unless-stopped
+    depends_on: ["app"]
+    ports: ["9090:9090"]
+    volumes:
+      - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks: ["logarys"]
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    restart: unless-stopped
+    depends_on: ["prometheus"]
+    ports: ["3001:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: "${GF_SECURITY_ADMIN_USER:-admin}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GF_SECURITY_ADMIN_PASSWORD:-admin}"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+    networks: ["logarys"]
+
+volumes:
+  mongodb-data:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  logarys:
+    driver: bridge

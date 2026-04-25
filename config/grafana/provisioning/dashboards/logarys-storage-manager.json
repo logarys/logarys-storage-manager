@@ -1,0 +1,53 @@
+{
+  "title": "Logarys Storage Manager",
+  "uid": "logarys-storage-manager",
+  "schemaVersion": 40,
+  "refresh": "10s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "JetStream Backlog",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "expr": "logarys_jetstream_backlog_messages",
+          "legendFormat": "{{stream}} / {{consumer}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Ingested Messages / sec",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "rate(logarys_ingestion_messages_total[1m])",
+          "legendFormat": "{{pipeline}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Mongo Inserted Documents / sec",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "rate(logarys_mongodb_inserted_documents_total[1m])",
+          "legendFormat": "{{collection}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Mongo Write Latency p95",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(logarys_mongodb_write_latency_seconds_bucket[5m])) by (le, collection))",
+          "legendFormat": "{{collection}}"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+#!/bin/bash
+
+docker compose exec nats sh -lc '
+for s in $(nats stream ls --json | sed -n "s/.*\"name\":\"\([^\"]*\)\".*/\1/p"); do
+  nats stream rm "$s" -f || true
+done
+'
