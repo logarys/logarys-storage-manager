@@ -1,4 +1,4 @@
-import request from "supertest";
+import { get, post, put } from "./helpers/http-test.helper";
 import {
   closeFunctionalTestContext,
   createFunctionalTestContext,
@@ -19,8 +19,7 @@ describe("Storage configuration functional tests", () => {
   });
 
   it("should create and return default config", async () => {
-    const response = await request(context.app.getHttpServer())
-      .get("/storage/config")
+    const response = await get(context.app, "/storage/config")
       .expect(200);
 
     expect(response.body._id).toBe("default");
@@ -29,8 +28,7 @@ describe("Storage configuration functional tests", () => {
   });
 
   it("should update config with deep merge", async () => {
-    const response = await request(context.app.getHttpServer())
-      .put("/storage/config")
+    const response = await put(context.app, "/storage/config")
       .send({
         rotation: {
           period: "monthly",
@@ -52,8 +50,7 @@ describe("Storage configuration functional tests", () => {
   });
 
   it("should reject invalid config", async () => {
-    await request(context.app.getHttpServer())
-      .put("/storage/config")
+    await put(context.app, "/storage/config")
       .send({
         rotation: {
           period: "bad",
@@ -63,8 +60,7 @@ describe("Storage configuration functional tests", () => {
   });
 
   it("should reset config", async () => {
-    await request(context.app.getHttpServer())
-      .put("/storage/config")
+    await put(context.app, "/storage/config")
       .send({
         rotation: {
           period: "monthly",
@@ -75,8 +71,7 @@ describe("Storage configuration functional tests", () => {
       })
       .expect(200);
 
-    const response = await request(context.app.getHttpServer())
-      .post("/storage/config/reset")
+    const response = await post(context.app, "/storage/config/reset")
       .expect(201);
 
     expect(response.body.rotation.period).toBe("daily");

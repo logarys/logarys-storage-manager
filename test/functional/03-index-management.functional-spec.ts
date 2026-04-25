@@ -1,13 +1,10 @@
-import request from "supertest";
+import { del, get, post } from "./helpers/http-test.helper";
 import {
   closeFunctionalTestContext,
   createFunctionalTestContext,
   resetFunctionalTestContext,
 } from "./helpers/test-suite.helper";
-import {
-  createLogPayload,
-  getTodayDailyCollectionName,
-} from "./helpers/test-data.helper";
+import { createLogPayload } from "./helpers/test-data.helper";
 import { waitUntil } from "./helpers/wait.helper";
 
 describe("Index management functional tests", () => {
@@ -58,15 +55,29 @@ describe("Index management functional tests", () => {
     await closeFunctionalTestContext(context);
   });
 
+  async function getExistingLogCollectionName(): Promise<string> {
+    const collections = await context.mongo
+      .db()
+      .listCollections({}, { nameOnly: true })
+      .toArray();
+
+    const logCollection = collections.find((collection) => {
+      return collection.name.startsWith("logs_");
+    });
+
+    if (!logCollection) {
+      throw new Error("No logs_* collection found");
+    }
+
+    return logCollection.name;
+  }
+
   it("should create inspect cardinality and drop index", async () => {
-    const collection = getTodayDailyCollectionName();
+    const collection = await getExistingLogCollectionName();
 
-    await request(context.app.getHttpServer())
-      .get(`/storage/indexes/${collection}`)
-      .expect(200);
+    await get(context.app, `/storage/indexes/${collection}`).expect(200);
 
-    const created = await request(context.app.getHttpServer())
-      .post("/storage/indexes")
+    const created = await post(context.app, "/storage/indexes")
       .send({
         collection,
         fields: [
@@ -85,8 +96,7 @@ describe("Index management functional tests", () => {
 
     expect(created.body.created).toBe(true);
 
-    const inspect = await request(context.app.getHttpServer())
-      .post("/storage/indexes/inspect")
+    const inspect = await post(context.app, "/storage/indexes/inspect")
       .send({
         collection,
         name: "idx_payload_statusCode_createdAt_test",
@@ -95,8 +105,7 @@ describe("Index management functional tests", () => {
 
     expect(inspect.body.exists).toBe(true);
 
-    const cardinality = await request(context.app.getHttpServer())
-      .post("/storage/indexes/cardinality")
+    const cardinality = await post(context.app, "/storage/indexes/cardinality")
       .send({
         collection,
         field: "payload.statusCode",
@@ -106,8 +115,7 @@ describe("Index management functional tests", () => {
 
     expect(cardinality.body.cardinality).toBeGreaterThan(0);
 
-    const dropped = await request(context.app.getHttpServer())
-      .delete("/storage/indexes")
+    const dropped = await del(context.app, "/storage/indexes")
       .send({
         collection,
         indexName: "idx_payload_statusCode_createdAt_test",

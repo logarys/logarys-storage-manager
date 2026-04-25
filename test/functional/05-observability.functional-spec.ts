@@ -1,4 +1,4 @@
-import request from "supertest";
+import { get } from "./helpers/http-test.helper";
 import {
   closeFunctionalTestContext,
   createFunctionalTestContext,
@@ -19,32 +19,25 @@ describe("Observability functional tests", () => {
   });
 
   it("should expose observability endpoints and metrics", async () => {
-    await request(context.app.getHttpServer())
-      .get("/observability/health")
+    await get(context.app, "/observability/health")
       .expect(200);
 
-    await request(context.app.getHttpServer())
-      .get("/observability/summary")
+    await get(context.app, "/observability/summary")
       .expect(200);
 
-    await request(context.app.getHttpServer())
-      .get("/observability/jetstream")
+    await get(context.app, "/observability/jetstream")
       .expect(200);
 
-    await request(context.app.getHttpServer())
-      .get("/observability/mongodb")
+    await get(context.app, "/observability/mongodb")
       .expect(200);
 
-    await request(context.app.getHttpServer())
-      .get("/observability/storage")
+    await get(context.app, "/observability/storage")
       .expect(200);
 
-    await request(context.app.getHttpServer())
-      .get("/observability/maintenance")
+    await get(context.app, "/observability/maintenance")
       .expect(200);
 
-    const metrics = await request(context.app.getHttpServer())
-      .get("/metrics")
+    const metrics = await get(context.app, "/metrics")
       .expect(200);
 
     expect(metrics.text).toContain("logarys_jetstream_pending_messages");

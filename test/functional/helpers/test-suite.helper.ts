@@ -73,6 +73,8 @@ export async function resetFunctionalTestContext(
   process.env.NATS_STREAM = context.stream;
   process.env.NATS_CONSUMER = context.consumer;
   process.env.NATS_SUBJECTS = context.subjects;
+  process.env.API_TOKEN = "functional-test-token";
+  process.env.PUBLIC_METRICS = "false";
 
   process.env.INGESTION_ENABLED = String(options.ingestionEnabled ?? false);
   process.env.INGESTION_WORKERS = String(options.ingestionWorkers ?? 1);

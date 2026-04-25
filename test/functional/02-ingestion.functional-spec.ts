@@ -1,4 +1,4 @@
-import request from "supertest";
+import { get } from "./helpers/http-test.helper";
 import {
   closeFunctionalTestContext,
   createFunctionalTestContext,
@@ -59,8 +59,7 @@ describe("JetStream ingestion functional tests", () => {
   });
 
   it("should expose queue pending", async () => {
-    const response = await request(context.app.getHttpServer())
-      .get("/storage/queue/pending")
+    const response = await get(context.app, "/storage/queue/pending")
       .expect(200);
 
     expect(response.body.totalPending).toBeGreaterThanOrEqual(0);

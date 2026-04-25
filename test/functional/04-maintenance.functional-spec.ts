@@ -1,4 +1,4 @@
-import request from "supertest";
+import { post } from "./helpers/http-test.helper";
 import {
   closeFunctionalTestContext,
   createFunctionalTestContext,
@@ -25,8 +25,7 @@ describe("Maintenance functional tests", () => {
     await context.mongo.createCollectionWithDocument(oldCollection);
     await context.mongo.insertOldCollectionMetadata(oldCollection);
 
-    const dry = await request(context.app.getHttpServer())
-      .post("/storage/maintenance/retention/run")
+    const dry = await post(context.app, "/storage/maintenance/retention/run")
       .send({
         dryRun: true,
       })
@@ -35,8 +34,7 @@ describe("Maintenance functional tests", () => {
     expect(dry.body.droppedCollections).toContain(oldCollection);
     expect(await context.mongo.collectionExists(oldCollection)).toBe(true);
 
-    const run = await request(context.app.getHttpServer())
-      .post("/storage/maintenance/retention/run")
+    const run = await post(context.app, "/storage/maintenance/retention/run")
       .send({
         dryRun: false,
       })

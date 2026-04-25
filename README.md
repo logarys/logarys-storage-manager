@@ -4,6 +4,23 @@
 
 It does **not** expose the user-facing log search API. The query application reads MongoDB directly and can call this service to manage indexes.
 
+## API authentication
+
+All API routes are protected by a Bearer token.
+
+```http
+Authorization: Bearer <API_TOKEN>
+```
+
+Configure the token with:
+
+```bash
+API_TOKEN=change-me
+```
+
+The `/metrics` endpoint is protected by default. Set `PUBLIC_METRICS=true` only if Prometheus cannot send the Bearer token.
+
+
 ## Responsibilities
 
 - Consume NATS JetStream messages
@@ -22,7 +39,8 @@ cp .env.example .env
 docker compose up -d --build
 ./scripts/nats-create-stream.sh
 ./scripts/nats-publish-log.sh
-curl http://localhost:3000/observability/summary | jq
+curl http://localhost:3000/observability/summary \
+  -H "Authorization: Bearer change-me" | jq
 ```
 
 ## URLs

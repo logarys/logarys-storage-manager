@@ -22,10 +22,13 @@ services:
     ports: ["3000:3000"]
     volumes:
       - .:/app
+      - /app/node_modules
     command: ["npm", "run", "start:dev"]
     environment:
       APP_PORT: "${APP_PORT:-3000}"
       NODE_ENV: "${NODE_ENV:-production}"
+      API_TOKEN: "${API_TOKEN:-change-me}"
+      PUBLIC_METRICS: "${PUBLIC_METRICS:-false}"
       MONGODB_URI: "${MONGODB_URI:-mongodb://mongodb:27017}"
       MONGODB_DATABASE: "${MONGODB_DATABASE:-logarys}"
       NATS_URL: "${NATS_URL:-nats://nats:4222}"
