@@ -16,6 +16,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    image : logarys/storage-manager
     restart: unless-stopped
     depends_on: ["nats", "mongodb"]
     ports: ["3000:3000"]
