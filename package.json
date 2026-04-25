@@ -1,6 +1,6 @@
 {
   "name": "logarys-storage-manager",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Logarys storage service: JetStream ingestion, MongoDB storage rotation, retention, index management and observability.",
   "private": true,
   "license": "MIT",
