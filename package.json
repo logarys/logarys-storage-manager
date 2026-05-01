@@ -10,7 +10,7 @@
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main.js",
     "lint": "eslint \"{src,test}/**/*.ts\" --fix",
-    "test": "jest --config ./test/functional/jest-functional.json --runInBand",
+    "test": "npm i && docker compose pull && docker compose up -d --build && jest --config ./test/functional/jest-functional.json --runInBand && docker compose down",
     "test:functional": "jest --config ./test/functional/jest-functional.json --runInBand",
     "test:functional:watch": "jest --config ./test/functional/jest-functional.json --runInBand --watch",
     "format": "prettier --write .",

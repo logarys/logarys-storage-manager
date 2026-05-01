@@ -6,6 +6,7 @@ import { ObservabilityModule } from "./observability/observability.module";
 import { StorageModule } from "./storage/storage.module";
 import { MongoDbModule } from "./mongodb/mongodb.module";
 import { SecurityModule } from "./security/security.module";
+import { PipelinesModule } from "./pipelines/pipelines.module";
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { SecurityModule } from "./security/security.module";
     ObservabilityModule,
     IngestionModule,
     IndexManagementModule,
+    PipelinesModule,
   ],
 })
 export class AppModule {}
