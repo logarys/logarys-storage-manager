@@ -1,6 +1,7 @@
 import { Type } from "class-transformer";
 import {
   IsBoolean,
+  IsDefined,
   IsIn,
   IsNotEmpty,
   IsOptional,
@@ -10,8 +11,8 @@ import {
 
 class ParserDto {
   @IsString()
-  @IsIn(["raw", "json", "regex"])
-  type!: "raw" | "json" | "regex";
+  @IsIn(["raw", "json", "regex", "loki"])
+  type!: "raw" | "json" | "regex" | "loki";
 
   @IsOptional()
   @IsString()
@@ -63,6 +64,7 @@ export class UpsertPipelineConfigDto {
   @IsBoolean()
   enabled!: boolean;
 
+  @IsDefined()
   @ValidateNested()
   @Type(() => ParserDto)
   parser!: ParserDto;
@@ -77,6 +79,7 @@ export class UpsertPipelineConfigDto {
   @Type(() => DefaultsDto)
   defaults?: DefaultsDto;
 
+  @IsDefined()
   @ValidateNested()
   @Type(() => PublishDto)
   publish!: PublishDto;

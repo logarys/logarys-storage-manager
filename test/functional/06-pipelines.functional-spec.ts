@@ -76,6 +76,14 @@ describe("Pipeline configuration functional tests", () => {
     expect(count).toBe(0);
   });
 
+  it("should persist Loki pipelines using the ingestor contract", async () => {
+    const created = await post(context.app, "/pipelines")
+      .send({ ...pipeline, parser: { type: "loki" } }).expect(201);
+    expect(created.body.parser.type).toBe("loki");
+    const fetched = await get(context.app, "/pipelines/php-app").expect(200);
+    expect(fetched.body.parser.type).toBe("loki");
+  });
+
   it("should expose configs/pipelines aliases for ingestor compatibility", async () => {
     await post(context.app, "/configs/pipelines").send(pipeline).expect(201);
 
