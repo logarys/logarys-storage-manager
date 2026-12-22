@@ -1,3 +1,5 @@
+import { CollectionRegistryService } from "../storage/collection-registry.service";
+import { StorageMetricsService } from "../observability/storage-metrics.service";
 import { Injectable, Logger } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { randomUUID } from "crypto";
@@ -11,6 +13,8 @@ export class MaintenanceSchedulerService {
   private readonly logger = new Logger(MaintenanceSchedulerService.name);
   private lastRetentionRunMinute: string | null = null;
   constructor(
+    private readonly collections: CollectionRegistryService,
+    private readonly metrics: StorageMetricsService,
     private readonly storageConfigService: StorageConfigService,
     private readonly retentionService: RetentionService,
     private readonly lockService: MongoLockService,
@@ -24,45 +28,52 @@ export class MaintenanceSchedulerService {
     const currentMinuteKey = this.getCurrentMinuteKey(
       config.retention.timezone,
     );
-    if (
-      this.lastRetentionRunMinute === currentMinuteKey ||
-      !this.shouldRunNow(config.retention.runAt, config.retention.timezone)
-    )
-      return;
+    if (this.lastRetentionRunMinute === currentMinuteKey) return;
+    const retryOnly = !this.shouldRunNow(
+      config.retention.runAt,
+      config.retention.timezone,
+    );
+    if (retryOnly && !(await this.collections.hasDueRetry())) return;
     this.lastRetentionRunMinute = currentMinuteKey;
-    const lock = await this.lockService.acquireLock(
+    await this.lockService.withLock(
       "maintenance:retention",
       config.maintenance.leaderLockTtlMs,
+      async (assertLease) => {
+        const startedAt = new Date();
+        try {
+          const result = await this.retentionService.purgeExpiredCollections(
+            config,
+            { assertLease, retryOnly },
+          );
+          this.metrics.incrementRetentionRun(
+            result.failedCollections.length ? "error" : "success",
+          );
+          this.metrics.observeRetentionDuration(result.durationMs / 1000);
+          await this.runRegistryService.saveRun({
+            _id: randomUUID(),
+            type: "retention",
+            status: result.failedCollections.length > 0 ? "error" : "success",
+            startedAt: result.startedAt,
+            finishedAt: result.finishedAt,
+            durationMs: result.durationMs,
+            result: { ...result },
+          });
+        } catch (error) {
+          const finishedAt = new Date();
+          this.metrics.incrementRetentionRun("error");
+          this.logger.error("Scheduled retention failed");
+          await this.runRegistryService.saveRun({
+            _id: randomUUID(),
+            type: "retention",
+            status: "error",
+            startedAt,
+            finishedAt,
+            durationMs: finishedAt.getTime() - startedAt.getTime(),
+            error: "Scheduled retention failed",
+          });
+        }
+      },
     );
-    if (!lock) return;
-    const startedAt = new Date();
-    try {
-      const result =
-        await this.retentionService.purgeExpiredCollections(config);
-      await this.runRegistryService.saveRun({
-        _id: randomUUID(),
-        type: "retention",
-        status: result.failedCollections.length > 0 ? "error" : "success",
-        startedAt: result.startedAt,
-        finishedAt: result.finishedAt,
-        durationMs: result.durationMs,
-        result: { ...result },
-      });
-    } catch (error) {
-      const finishedAt = new Date();
-      this.logger.error("Scheduled retention failed", error);
-      await this.runRegistryService.saveRun({
-        _id: randomUUID(),
-        type: "retention",
-        status: "error",
-        startedAt,
-        finishedAt,
-        durationMs: finishedAt.getTime() - startedAt.getTime(),
-        error: error instanceof Error ? error.message : String(error),
-      });
-    } finally {
-      await this.lockService.releaseLock("maintenance:retention");
-    }
   }
   private shouldRunNow(runAt: string[], timezone: string): boolean {
     return runAt.includes(this.getCurrentTimeHHmm(timezone));

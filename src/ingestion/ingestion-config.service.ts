@@ -12,7 +12,7 @@ export class IngestionConfigService {
       subjects: this.getSubjectsEnv("NATS_SUBJECTS", ["logs.>"]),
 
       batchSize: this.getNumberEnv("INGESTION_BATCH_SIZE", 500),
-      flushIntervalMs: this.getNumberEnv("INGESTION_FLUSH_INTERVAL_MS", 1000),
+      flushIntervalMs: this.getNumberEnv("INGESTION_FLUSH_INTERVAL_MS", 75),
 
       workers: this.getNumberEnv("INGESTION_WORKERS", 1),
 
@@ -44,7 +44,14 @@ export class IngestionConfigService {
     const value = process.env[name];
     if (!value) return defaultValue;
     const parsed = Number(value);
-    return Number.isNaN(parsed) ? defaultValue : parsed;
+    if (
+      !Number.isSafeInteger(parsed) ||
+      parsed < 1 ||
+      (name === "INGESTION_BATCH_SIZE" && parsed > 50000) ||
+      (name === "INGESTION_WORKERS" && parsed > 128)
+    )
+      throw new Error("Invalid " + name);
+    return parsed;
   }
   private getBooleanEnv(name: string, defaultValue: boolean): boolean {
     const value = process.env[name];

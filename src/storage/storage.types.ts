@@ -3,7 +3,8 @@ import { RotationPeriod } from "../config/storage-config.types";
 
 export interface StoredLog {
   _id?: ObjectId;
-  eventId?: string;
+  eventId: string;
+  eventFingerprint: string;
   tenantId?: string;
   app?: string;
   service?: string;
@@ -26,6 +27,11 @@ export interface LogCollectionMetadata {
   periodEnd: Date;
   status: "active" | "closed" | "dropped" | "error";
   indexesVersion: number;
+  eventBoundsVersion?: 1;
+  minEventTime?: Date;
+  maxEventTime?: Date;
+  retryAt?: Date;
+  failures?: number;
   createdAt: Date;
   updatedAt: Date;
 }

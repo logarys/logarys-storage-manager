@@ -15,6 +15,8 @@ export class CollectionRegistryService {
 
   async registerCollection(
     resolved: ResolvedLogCollection,
+    bounds?: { minEventTime: Date; maxEventTime: Date },
+    imported = false,
   ): Promise<LogCollectionMetadata> {
     const now = new Date();
     const result = await this.collection.findOneAndUpdate(
@@ -28,9 +30,16 @@ export class CollectionRegistryService {
           periodEnd: resolved.periodEnd,
           status: "active",
           indexesVersion: 0,
+          ...(bounds && !imported ? { eventBoundsVersion: 1 as const } : {}),
           createdAt: now,
         },
         $set: { updatedAt: now },
+        ...(bounds
+          ? {
+              $min: { minEventTime: bounds.minEventTime },
+              $max: { maxEventTime: bounds.maxEventTime },
+            }
+          : {}),
       },
       { upsert: true, returnDocument: "after" },
     );
@@ -67,13 +76,55 @@ export class CollectionRegistryService {
   async markDropped(name: string): Promise<void> {
     await this.collection.updateOne(
       { _id: name },
-      { $set: { status: "dropped", updatedAt: new Date() } },
+      {
+        $set: { status: "dropped", updatedAt: new Date() },
+        $unset: { retryAt: "", failures: "" },
+      },
     );
   }
-  async markError(name: string): Promise<void> {
+  async findRetentionCandidates(
+    includeWaiting = false,
+  ): Promise<LogCollectionMetadata[]> {
+    return this.collection
+      .find({
+        status: { $in: ["active", "closed", "error"] },
+        ...(includeWaiting
+          ? {}
+          : {
+              $or: [
+                { retryAt: { $exists: false } },
+                { retryAt: { $lte: new Date() } },
+              ],
+            }),
+      })
+      .sort({ periodStart: 1 })
+      .toArray();
+  }
+  async hasDueRetry(): Promise<boolean> {
+    return Boolean(
+      await this.collection.findOne(
+        {
+          status: "error",
+          $or: [
+            { retryAt: { $exists: false } },
+            { retryAt: { $lte: new Date() } },
+          ],
+        },
+        { projection: { _id: 1 } },
+      ),
+    );
+  }
+  async markError(name: string, failures = 0): Promise<void> {
     await this.collection.updateOne(
       { _id: name },
-      { $set: { status: "error", updatedAt: new Date() } },
+      {
+        $set: {
+          status: "error",
+          updatedAt: new Date(),
+          retryAt: new Date(Date.now() + 60_000 * Math.min(60, 2 ** failures)),
+        },
+        $inc: { failures: 1 },
+      },
     );
   }
 }

@@ -1,19 +1,22 @@
 export interface JetStreamConsumerObservation {
+  available: boolean;
+  oldestPendingSeconds: number | null;
   stream: string;
   consumer: string;
-  pending: number;
-  ackPending: number;
-  backlog: number;
-  delivered: number;
-  redelivered: number;
-  waiting: number;
+  pending: number | null;
+  ackPending: number | null;
+  backlog: number | null;
+  delivered: number | null;
+  redelivered: number | null;
+  waiting: number | null;
   checkedAt: Date;
 }
 export interface QueuePendingResponse {
+  available: boolean;
   streams: JetStreamConsumerObservation[];
-  totalPending: number;
-  totalAckPending: number;
-  totalBacklog: number;
+  totalPending: number | null;
+  totalAckPending: number | null;
+  totalBacklog: number | null;
   checkedAt: Date;
 }
 export interface MongoDbObservation {
@@ -41,6 +44,8 @@ export interface StorageObservation {
   collections: {
     total: number;
     active: number;
+    failed: number;
+    expired: number;
     oldest?: string;
     newest?: string;
   };

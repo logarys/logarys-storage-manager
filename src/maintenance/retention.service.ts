@@ -16,7 +16,11 @@ export class RetentionService {
   ) {}
   async purgeExpiredCollections(
     config?: StorageConfig,
-    options: { dryRun?: boolean } = {},
+    options: {
+      dryRun?: boolean;
+      assertLease?: () => Promise<void>;
+      retryOnly?: boolean;
+    } = {},
   ): Promise<RetentionRunResult> {
     const startedAt = new Date();
     const activeConfig =
@@ -26,26 +30,32 @@ export class RetentionService {
       startedAt.getTime() -
         activeConfig.retention.retentionDays * 24 * 60 * 60 * 1000,
     );
-    const collections = await this.collectionRegistryService.findActive();
+    const collections =
+      await this.collectionRegistryService.findRetentionCandidates(dryRun);
     const expired = collections.filter(
-      (collection) => collection.periodEnd < thresholdDate,
+      (collection) =>
+        collection.periodEnd < thresholdDate &&
+        (!options.retryOnly || collection.status === "error"),
     );
     const droppedCollections: string[] = [];
     const failedCollections: { name: string; error: string }[] = [];
     for (const metadata of expired) {
+      await options.assertLease?.();
       try {
         if (!dryRun) {
           await this.dropCollection(metadata);
           await this.collectionRegistryService.markDropped(metadata.name);
         }
         droppedCollections.push(metadata.name);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+      } catch {
+        const message = "Retention failed. See storage metrics and registry.";
         failedCollections.push({ name: metadata.name, error: message });
-        await this.collectionRegistryService.markError(metadata.name);
+        await this.collectionRegistryService.markError(
+          metadata.name,
+          metadata.failures,
+        );
         this.logger.error(
           `Unable to drop expired collection "${metadata.name}"`,
-          error,
         );
       }
     }

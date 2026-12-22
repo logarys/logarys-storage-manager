@@ -1,3 +1,4 @@
+import { Interval } from "@nestjs/schedule";
 import { Injectable } from "@nestjs/common";
 import { hostname } from "os";
 import { StorageConfigService } from "../config/storage-config.service";
@@ -25,6 +26,27 @@ export class ObservabilityService {
     private readonly mongoDbObservabilityService: MongoDbObservabilityService,
     private readonly storageMetricsService: StorageMetricsService,
   ) {}
+  private readiness?: { until: number; value: Promise<boolean> };
+  async ready(): Promise<boolean> {
+    if (!this.readiness || this.readiness.until < Date.now()) {
+      const value = Promise.all([
+        this.mongoDbObservabilityService.ping(),
+        this.jetStreamObservabilityService.enabled()
+          ? this.jetStreamObservabilityService
+              .getQueuePending()
+              .then((queue) => queue.available)
+          : true,
+      ])
+        .then(([mongo, queue]) => Boolean(mongo && queue))
+        .catch(() => false);
+      this.readiness = { until: Date.now() + 2000, value };
+    }
+    return this.readiness.value;
+  }
+  @Interval(60_000)
+  async sampleStorage(): Promise<void> {
+    await this.getStorageObservation();
+  }
   async getSummary(): Promise<ObservabilitySummary> {
     const [queue, mongodb, storage, maintenance] = await Promise.all([
       this.jetStreamObservabilityService.getQueuePending(),
@@ -32,26 +54,13 @@ export class ObservabilityService {
       this.getStorageObservation(),
       this.getMaintenanceObservation(),
     ]);
-    for (const stream of queue.streams)
-      this.storageMetricsService.setJetStreamQueue(
-        stream.stream,
-        stream.consumer,
-        {
-          pending: stream.pending,
-          ackPending: stream.ackPending,
-          backlog: stream.backlog,
-        },
-      );
-    this.storageMetricsService.setStorageCollectionsTotal(
-      "active",
-      storage.collections.active,
-    );
-    this.storageMetricsService.setStorageCollectionsTotal(
-      "total",
-      storage.collections.total,
-    );
     return {
-      status: mongodb.connected ? "ok" : "degraded",
+      status:
+        mongodb.connected &&
+        (!this.jetStreamObservabilityService.enabled() || queue.available) &&
+        !storage.collections.failed
+          ? "ok"
+          : "degraded",
       instance: {
         id: this.mongoLockService.getInstanceId(),
         hostname: hostname(),
@@ -71,9 +80,24 @@ export class ObservabilityService {
     const activeCollections = collections.filter(
       (collection) => collection.status === "active",
     );
-    const sortedCollections = [...collections].sort(
-      (a, b) => a.periodStart.getTime() - b.periodStart.getTime(),
-    );
+    const sortedCollections = collections
+      .filter((item) => item.status !== "dropped")
+      .sort((a, b) => a.periodStart.getTime() - b.periodStart.getTime());
+    const failed = sortedCollections.filter((c) => c.status === "error").length;
+    const expired = config.retention.enabled
+      ? sortedCollections.filter(
+          (c) =>
+            c.periodEnd.getTime() <
+            Date.now() - config.retention.retentionDays * 86400000,
+        ).length
+      : 0;
+    for (const [status, count] of Object.entries({
+      total: collections.length,
+      active: activeCollections.length,
+      error: failed,
+      expired,
+    }))
+      this.storageMetricsService.setStorageCollectionsTotal(status, count);
     return {
       rotation: {
         period: config.rotation.period,
@@ -92,6 +116,8 @@ export class ObservabilityService {
       },
       collections: {
         total: collections.length,
+        failed,
+        expired,
         active: activeCollections.length,
         oldest: sortedCollections[0]?.name,
         newest: sortedCollections[sortedCollections.length - 1]?.name,

@@ -4,9 +4,12 @@ import {
   IsDefined,
   IsIn,
   IsNotEmpty,
+  Matches,
   IsOptional,
   IsString,
   ValidateNested,
+  ValidateIf,
+  IsObject,
 } from "class-validator";
 
 class ParserDto {
@@ -47,8 +50,11 @@ class SecurityDto {
   @IsIn(["none", "header", "query"])
   mode!: "none" | "header" | "query";
 
-  @IsOptional()
+  @ValidateIf(
+    (security) => security.mode !== "none" || security.token !== undefined,
+  )
   @IsString()
+  @Matches(/\S/)
   token?: string;
 }
 
@@ -84,8 +90,9 @@ export class UpsertPipelineConfigDto {
   @Type(() => PublishDto)
   publish!: PublishDto;
 
-  @IsOptional()
+  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => SecurityDto)
-  security?: SecurityDto;
+  security!: SecurityDto;
 }

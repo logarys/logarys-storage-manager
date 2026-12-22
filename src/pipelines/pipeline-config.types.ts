@@ -27,7 +27,7 @@ export interface PipelineConfig {
   publish: {
     subject: string;
   };
-  security?: {
+  security: {
     mode: PipelineSecurityMode;
     token?: string;
   };

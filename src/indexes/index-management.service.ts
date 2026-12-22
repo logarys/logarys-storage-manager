@@ -81,8 +81,12 @@ export class IndexManagementService {
   async dropIndex(dto: DropIndexDto): Promise<DropIndexResult> {
     await this.ensureCollectionExists(dto.collection);
 
-    if (dto.indexName === "_id_") {
-      throw new BadRequestException("Cannot drop MongoDB default _id index");
+    if (
+      dto.indexName === "_id_" ||
+      dto.indexName === "uniq_eventId" ||
+      dto.indexName === "*"
+    ) {
+      throw new BadRequestException("Cannot drop required MongoDB indexes");
     }
 
     const inspection = await this.inspectIndex({

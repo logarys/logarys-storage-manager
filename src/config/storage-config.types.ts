@@ -51,7 +51,7 @@ export const DEFAULT_STORAGE_CONFIG: Omit<
     database: "logarys",
     collectionPrefix: "logs",
     writeConcern: {
-      w: 1,
+      w: "majority",
     },
   },
 

@@ -1,4 +1,4 @@
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, ServiceUnavailableException } from "@nestjs/common";
 import { JetStreamObservabilityService } from "./jetstream-observability.service";
 import { MongoDbObservabilityService } from "./mongodb-observability.service";
 import {
@@ -18,6 +18,8 @@ export class ObservabilityController {
     private readonly mongoDbObservabilityService: MongoDbObservabilityService,
   ) {}
   @Get("health") async health(): Promise<{ status: "ok"; checkedAt: Date }> {
+    if (!(await this.observabilityService.ready()))
+      throw new ServiceUnavailableException();
     return { status: "ok", checkedAt: new Date() };
   }
   @Get("summary") async summary(): Promise<ObservabilitySummary> {

@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { randomUUID } from "crypto";
-import { Collection } from "mongodb";
+import { Collection, MongoServerError } from "mongodb";
 import { MongoDbService } from "../mongodb/mongodb.service";
 import { AcquiredMongoLock, MongoLock } from "./mongo-lock.types";
 
@@ -31,34 +31,75 @@ export class MongoLockService implements OnModuleInit {
   ): Promise<AcquiredMongoLock | null> {
     const now = new Date(),
       expiresAt = new Date(now.getTime() + ttlMs);
-    const result = await this.collection.findOneAndUpdate(
-      {
-        _id: name,
-        $or: [{ expiresAt: { $lte: now } }, { ownerId: this.instanceId }],
-      },
-      {
-        $set: { ownerId: this.instanceId, expiresAt, updatedAt: now },
-        $setOnInsert: { _id: name, createdAt: now },
-      },
-      { upsert: true, returnDocument: "after" },
-    );
-    if (!result || result.ownerId !== this.instanceId) return null;
-    return { name, ownerId: this.instanceId, expiresAt };
+    const ownerId = this.instanceId + ":" + randomUUID();
+    try {
+      const result = await this.collection.findOneAndUpdate(
+        { _id: name, expiresAt: { $lte: now } },
+        {
+          $set: { ownerId, expiresAt, updatedAt: now },
+          $setOnInsert: { createdAt: now },
+        },
+        {
+          upsert: true,
+          returnDocument: "after",
+          writeConcern: { w: "majority" },
+        },
+      );
+      return result?.ownerId === ownerId ? { name, ownerId, expiresAt } : null;
+    } catch (error) {
+      // A competing holder prevents the upsert from claiming this _id.
+      if (error instanceof MongoServerError && error.code === 11000)
+        return null;
+      throw error;
+    }
   }
-  async releaseLock(name: string): Promise<boolean> {
-    const result = await this.collection.deleteOne({
-      _id: name,
-      ownerId: this.instanceId,
-    });
+  async releaseLock(lock: AcquiredMongoLock): Promise<boolean> {
+    const result = await this.collection.deleteOne(
+      { _id: lock.name, ownerId: lock.ownerId },
+      { writeConcern: { w: "majority" } },
+    );
     return result.deletedCount === 1;
   }
-  async refreshLock(name: string, ttlMs: number): Promise<boolean> {
+  async refreshLock(lock: AcquiredMongoLock, ttlMs: number): Promise<boolean> {
     const now = new Date();
     const result = await this.collection.updateOne(
-      { _id: name, ownerId: this.instanceId },
+      { _id: lock.name, ownerId: lock.ownerId, expiresAt: { $gt: now } },
       { $set: { expiresAt: new Date(now.getTime() + ttlMs), updatedAt: now } },
+      { writeConcern: { w: "majority" } },
     );
-    return result.modifiedCount === 1;
+    return result.matchedCount === 1;
+  }
+  async withLock<T>(
+    name: string,
+    ttlMs: number,
+    task: (assertLease: () => Promise<void>) => Promise<T>,
+  ): Promise<T | null> {
+    const lock = await this.acquireLock(name, ttlMs);
+    if (!lock) return null;
+    let lost = false;
+    let pending: Promise<boolean> | undefined;
+    const renew = async () => {
+      if (lost) return false;
+      pending ??= this.refreshLock(lock, ttlMs)
+        .catch(() => false)
+        .finally(() => {
+          pending = undefined;
+        });
+      if (!(await pending)) lost = true;
+      return !lost;
+    };
+    const timer = setInterval(
+      () => void renew(),
+      Math.max(100, Math.floor(ttlMs / 3)),
+    );
+    try {
+      return await task(async () => {
+        if (!(await renew())) throw new Error("Maintenance lease lost");
+      });
+    } finally {
+      clearInterval(timer);
+      await this.releaseLock(lock);
+    }
   }
   async isLocked(name: string): Promise<boolean> {
     return (

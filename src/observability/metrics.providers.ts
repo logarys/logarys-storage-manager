@@ -6,6 +6,49 @@ import {
 
 export const metricsProviders = [
   makeCounterProvider({
+    name: "logarys_storage_replayed_total",
+    help: "Verified duplicate events",
+  }),
+  makeCounterProvider({
+    name: "logarys_storage_rejected_total",
+    help: "Durably quarantined events",
+    labelNames: ["reason"],
+  }),
+  makeGaugeProvider({
+    name: "logarys_storage_last_insert_timestamp_seconds",
+    help: "Unix time of most recent confirmed insert",
+  }),
+  makeGaugeProvider({
+    name: "logarys_jetstream_observation_success",
+    help: "JetStream queue observation succeeded",
+    labelNames: ["stream", "consumer"],
+  }),
+  makeGaugeProvider({
+    name: "logarys_jetstream_stream_bytes",
+    help: "Retained JetStream bytes including acknowledged events",
+    labelNames: ["stream", "consumer"],
+  }),
+  makeGaugeProvider({
+    name: "logarys_jetstream_retained_messages",
+    help: "Retained JetStream message count including acknowledged events",
+    labelNames: ["stream", "consumer"],
+  }),
+  makeGaugeProvider({
+    name: "logarys_jetstream_last_sequence",
+    help: "Last assigned stream sequence, including expired events",
+    labelNames: ["stream", "consumer"],
+  }),
+  makeGaugeProvider({
+    name: "logarys_jetstream_oldest_pending_seconds",
+    help: "Time since first unacknowledged message",
+    labelNames: ["stream", "consumer"],
+  }),
+  makeGaugeProvider({
+    name: "logarys_jetstream_last_observation_timestamp_seconds",
+    help: "Unix time of most recent successful observation",
+    labelNames: ["stream", "consumer"],
+  }),
+  makeCounterProvider({
     name: "logarys_ingestion_messages_total",
     help: "Total ingested JetStream messages",
     labelNames: ["pipeline"],

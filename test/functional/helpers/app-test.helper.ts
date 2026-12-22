@@ -1,4 +1,4 @@
-import { INestApplication, ValidationPipe } from "@nestjs/common";
+import { INestApplication, ValidationPipe, Type } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import type { Server } from "http";
 import { AppModule } from "../../../src/app.module";
@@ -35,6 +35,10 @@ export class AppTestHelper {
     this.app = null;
   }
 
+  get<T>(provider: Type<T>): T {
+    if (!this.app) throw new Error("Nest application is not started");
+    return this.app.get(provider);
+  }
   getHttpServer(): Server {
     if (!this.app) {
       throw new Error("Nest application is not started");

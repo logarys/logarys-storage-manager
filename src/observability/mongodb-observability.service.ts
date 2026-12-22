@@ -9,6 +9,12 @@ export class MongoDbObservabilityService {
     private readonly mongoDbService: MongoDbService,
     private readonly collectionRegistryService: CollectionRegistryService,
   ) {}
+  async ping(): Promise<boolean> {
+    const result = await this.mongoDbService
+      .getDb()
+      .command({ ping: 1 }, { signal: AbortSignal.timeout(1500) });
+    return result.ok === 1;
+  }
   async getMongoObservation(): Promise<MongoDbObservation> {
     const db = this.mongoDbService.getDb();
     const registeredCollections =

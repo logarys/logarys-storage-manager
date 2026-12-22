@@ -16,7 +16,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image : logarys/storage-manager:latest
+      target: build  # watch mode uses the Nest development CLI
+    image: logarys/storage-manager:dev
     restart: unless-stopped
     depends_on: ["nats", "mongodb"]
     ports: ["3000:3000"]
@@ -39,7 +40,7 @@ services:
       INGESTION_ENABLED: "${INGESTION_ENABLED:-true}"
       INGESTION_WORKERS: "${INGESTION_WORKERS:-2}"
       INGESTION_BATCH_SIZE: "${INGESTION_BATCH_SIZE:-500}"
-      INGESTION_FLUSH_INTERVAL_MS: "${INGESTION_FLUSH_INTERVAL_MS:-1000}"
+      INGESTION_FLUSH_INTERVAL_MS: "${INGESTION_FLUSH_INTERVAL_MS:-75}"
       INGESTION_MAX_ACK_PENDING: "${INGESTION_MAX_ACK_PENDING:-5000}"
       INGESTION_ACK_WAIT_MS: "${INGESTION_ACK_WAIT_MS:-30000}"
       INGESTION_MALFORMED_MESSAGE_STRATEGY: "${INGESTION_MALFORMED_MESSAGE_STRATEGY:-term}"

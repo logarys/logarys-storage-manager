@@ -1,19 +1,28 @@
-FROM node:24-bookworm-slim AS dependencies
+FROM node:24-alpine AS dependencies
 WORKDIR /app
-COPY package*.json ./
-RUN npm ci
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
-FROM node:24-bookworm-slim AS builder
+FROM node:24-alpine AS build
 WORKDIR /app
-COPY --from=dependencies /app/node_modules ./node_modules
-COPY . .
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY tsconfig.json tsconfig.build.json nest-cli.json ./
+COPY src ./src
 RUN npm run build
 
-FROM node:24-bookworm-slim AS runtime
+FROM node:24-alpine AS runtime
+# Keep runtime OS patches current and remove bundled package managers.
+RUN apk upgrade --no-cache \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v* \
+  && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /app
 ENV NODE_ENV=production
-COPY package*.json ./
+
+COPY package.json LICENSE ./
 COPY --from=dependencies /app/node_modules ./node_modules
-COPY --from=builder /app/dist ./dist
+COPY --from=build /app/dist ./dist
+
+USER node
 EXPOSE 3000
 CMD ["node", "dist/main.js"]

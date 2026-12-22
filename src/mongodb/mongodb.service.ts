@@ -15,8 +15,23 @@ export class MongoDbService implements OnModuleInit, OnApplicationShutdown {
   async onModuleInit(): Promise<void> {
     const uri = process.env.MONGODB_URI ?? "mongodb://localhost:27017";
     const database = process.env.MONGODB_DATABASE ?? "logarys";
-    this.client = new MongoClient(uri, { ignoreUndefined: true });
-    await this.client.connect();
+    const ca = process.env.MONGODB_TLS_CA_FILE;
+    this.client = new MongoClient(uri, {
+      ignoreUndefined: true,
+      serverSelectionTimeoutMS: 5000,
+      ...(ca ? { tls: true, tlsCAFile: ca } : {}),
+    });
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await this.client.connect();
+        break;
+      } catch {
+        if (attempt >= 9) throw new Error("MongoDB initialization failed");
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.min(500 * 2 ** attempt, 5000)),
+        );
+      }
+    }
     this.db = this.client.db(database);
     this.logger.log(`Connected to MongoDB database "${database}"`);
   }

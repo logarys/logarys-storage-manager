@@ -164,9 +164,13 @@ export class StorageConfigService {
       updatedAt: now,
     };
 
-    await this.collection.insertOne(config);
-
-    return config;
+    const stored = await this.collection.findOneAndUpdate(
+      { _id: "default" },
+      { $setOnInsert: config },
+      { upsert: true, returnDocument: "after" },
+    );
+    if (!stored) throw new Error("Cannot initialize storage configuration");
+    return this.normalizeConfig(stored);
   }
 
   private normalizeConfig(config: StorageConfig): StorageConfig {

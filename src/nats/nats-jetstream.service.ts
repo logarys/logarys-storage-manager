@@ -23,14 +23,32 @@ export class NatsJetStreamService
 
   async onModuleInit(): Promise<void> {
     const servers = process.env.NATS_URL ?? "nats://localhost:4222";
+    const user = process.env.NATS_USER,
+      pass = process.env.NATS_PASSWORD;
+    const caFile = process.env.NATS_TLS_CA_FILE;
+    if (Boolean(user) !== Boolean(pass))
+      throw new Error("Incomplete NATS authentication configuration");
     const options: ConnectionOptions = {
+      ...(user ? { user, pass } : {}),
+      ...(caFile ? { tls: { caFile } } : {}),
+      maxReconnectAttempts: -1,
       servers,
       name: process.env.NATS_CLIENT_NAME ?? "logarys-storage-manager",
     };
-    this.connection = await connect(options);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        this.connection = await connect(options);
+        break;
+      } catch {
+        if (attempt >= 9) throw new Error("NATS initialization failed");
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.min(500 * 2 ** attempt, 5000)),
+        );
+      }
+    }
     this.jetstream = this.connection.jetstream();
     this.jetstreamManager = await this.connection.jetstreamManager();
-    this.logger.log(`Connected to NATS at "${servers}"`);
+    this.logger.log("Connected to NATS");
   }
   async onApplicationShutdown(): Promise<void> {
     if (!this.connection) return;

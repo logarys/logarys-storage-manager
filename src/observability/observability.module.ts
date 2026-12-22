@@ -1,3 +1,4 @@
+import { ProbesController } from "./probes.controller";
 import { Module } from "@nestjs/common";
 import { PrometheusModule } from "@willsoto/nestjs-prometheus";
 import { StorageConfigService } from "../config/storage-config.service";
@@ -24,7 +25,11 @@ import { StorageMetricsService } from "./storage-metrics.service";
     LockModule,
     NatsModule,
   ],
-  controllers: [ObservabilityController, QueueObservabilityController],
+  controllers: [
+    ProbesController,
+    ObservabilityController,
+    QueueObservabilityController,
+  ],
   providers: [
     StorageConfigService,
     CollectionRegistryService,

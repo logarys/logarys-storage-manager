@@ -41,26 +41,6 @@ export class NatsTestHelper {
 
     await this.deleteStream(stream);
 
-    const streams = await manager.streams.list().next();
-
-    for (const item of streams) {
-      const existingName = item.config.name;
-
-      if (!existingName.startsWith("LOGS")) {
-        continue;
-      }
-
-      if (existingName === stream) {
-        continue;
-      }
-
-      try {
-        await manager.streams.delete(existingName);
-      } catch {
-        // Ignore cleanup errors in functional tests.
-      }
-    }
-
     await manager.streams.add({
       name: stream,
       subjects,

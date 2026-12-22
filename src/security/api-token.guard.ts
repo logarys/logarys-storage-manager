@@ -34,6 +34,14 @@ export class ApiTokenGuard implements CanActivate {
       throw new UnauthorizedException("Invalid Authorization header");
     }
 
+    const metricsToken = process.env.METRICS_TOKEN;
+    if (
+      request.method === "GET" &&
+      request.path === "/metrics" &&
+      metricsToken &&
+      this.tokenEquals(token, metricsToken)
+    )
+      return true;
     if (!this.tokenEquals(token, expectedToken)) {
       throw new UnauthorizedException("Invalid API token");
     }
@@ -42,6 +50,11 @@ export class ApiTokenGuard implements CanActivate {
   }
 
   private isPublicRoute(request: Request): boolean {
+    if (
+      request.method === "GET" &&
+      ["/livez", "/readyz"].includes(request.path)
+    )
+      return true;
     if (process.env.PUBLIC_METRICS === "true" && request.path === "/metrics") {
       return true;
     }

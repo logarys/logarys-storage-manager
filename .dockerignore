@@ -1,0 +1,15 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.build.json
+!src/
+!src/**
+!LICENSE
+!nest-cli.json
+**/.env*
+**/*.pem
+**/*.key
+**/.npmrc
+**/node_modules
+**/node_modules/**
