@@ -69,11 +69,17 @@ export class PipelineConfigService {
     patch: Partial<UpsertPipelineConfigDto>,
   ): Promise<PipelineConfig> {
     await this.ensureIndexes();
-    const { _id, createdAt, updatedAt, ...existing } = (await this.getById(
-      id,
-    )) as PipelineConfig & { _id?: unknown };
+    const existing = await this.getById(id);
+    // Console metadata stays in MongoDB. Only the stored runtime fields and
+    // the complete incoming patch participate in strict DTO validation.
     const merged = plainToInstance(UpsertPipelineConfigDto, {
-      ...existing,
+      source: existing.source,
+      enabled: existing.enabled,
+      parser: existing.parser,
+      mapping: existing.mapping,
+      defaults: existing.defaults,
+      publish: existing.publish,
+      security: existing.security,
       ...patch,
       id,
     });
@@ -84,7 +90,7 @@ export class PipelineConfigService {
       throw new BadRequestException("Invalid pipeline configuration");
 
     const updated = await this.collection.updateOne(
-      { id, updatedAt },
+      { id, updatedAt: existing.updatedAt },
       { $set: { ...merged, id, updatedAt: new Date() } },
     );
     if (!updated.matchedCount)

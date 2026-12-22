@@ -76,6 +76,43 @@ describe("Pipeline configuration functional tests", () => {
     expect(count).toBe(0);
   });
 
+  it("patches runtime fields while preserving Console metadata and credentials", async () => {
+    const collection = context.mongo.db().collection("pipelines");
+    const metadata = {
+      name: "PHP app",
+      inputType: "http",
+      description: "Application logs",
+      rules: [],
+      config: { format: "raw" },
+    };
+    const security = { mode: "header", token: "test-only" };
+    await collection.insertOne({
+      ...pipeline,
+      ...metadata,
+      security,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const path = "/pipelines/php-app";
+    const patch = () => request(context.app.getHttpServer())
+      .patch(path)
+      .set("Authorization", "Bearer " + process.env.API_TOKEN);
+    const publish = { subject: "logs.php.updated" };
+    await patch().send({ publish }).expect(200);
+    await post(context.app, path + "/disable").expect(201);
+    expect((await collection.findOne({ id: pipeline.id }))?.enabled).toBe(false);
+    await post(context.app, path + "/enable").expect(201);
+    await patch().send({ name: "Overwritten" }).expect(400);
+
+    expect(await collection.findOne({ id: pipeline.id })).toMatchObject({
+      ...metadata,
+      security,
+      publish,
+      enabled: true,
+    });
+  });
+
   it("should persist Loki pipelines using the ingestor contract", async () => {
     const created = await post(context.app, "/pipelines")
       .send({ ...pipeline, parser: { type: "loki" } }).expect(201);
